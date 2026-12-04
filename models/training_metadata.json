@@ -1,11 +1,13 @@
 {
   "target_column": "USA_SSHS",
   "selected_features": [
-    "USA_PRES",
     "WIND_SPEED",
+    "USA_PRES",
     "SEASON",
     "LAT",
-    "LON"
+    "LON",
+    "DAY",
+    "MONTH"
   ],
   "classes": [
     -5,

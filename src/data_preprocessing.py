@@ -152,20 +152,18 @@ def handle_missing_values(df: pd.DataFrame) -> tuple[pd.DataFrame, dict[str, Any
 
     imputation_notes: list[str] = []
 
-    # Impute central pressure using category-level median (with global median fallback)
+    # Impute central pressure without using the target variable
     if "USA_PRES" in cleaned.columns and cleaned["USA_PRES"].isna().any():
         cleaned["USA_PRES"] = pd.to_numeric(cleaned["USA_PRES"], errors="coerce")
         global_pres_median = (
-            float(cleaned["USA_PRES"].median()) if cleaned["USA_PRES"].notna().any() else 0.0
+            float(cleaned["USA_PRES"].median())
+            if cleaned["USA_PRES"].notna().any()
+            else 0.0
         )
-        if "USA_SSHS" in cleaned.columns:
-            group_medians = cleaned.groupby("USA_SSHS")["USA_PRES"].transform("median")
-            cleaned["USA_PRES"] = cleaned["USA_PRES"].fillna(group_medians)
-            imputation_notes.append(
-                "USA_PRES: imputed missing values using USA_SSHS group median "
-                f"(global median fallback = {global_pres_median:.1f} hPa)"
-            )
         cleaned["USA_PRES"] = cleaned["USA_PRES"].fillna(global_pres_median)
+        imputation_notes.append(
+            f"USA_PRES: imputed using overall median ({global_pres_median:.1f} hPa)"
+        )
 
     # Impute any remaining numeric columns with their column median
     for col in cleaned.select_dtypes(include=[np.number]).columns:
@@ -302,43 +300,31 @@ def encode_categorical_features(
     logger.info("Converted categorical features into numerical columns: %s", list(encoding_summary))
     return encoded_df, encoding_summary
 
-
 def normalize_numerical_features(
     df: pd.DataFrame,
     columns: Sequence[str] = CONTINUOUS_NUMERICAL_COLUMNS,
-) -> tuple[pd.DataFrame, StandardScaler, dict[str, dict[str, float]]]:
-    """Standardize continuous numerical features using z-score normalization."""
+) -> tuple[pd.DataFrame, None, dict[str, dict[str, float]]]:
+    """Preserve numerical features without scaling for tree-based models."""
     normalized_df = df.copy()
     target_cols = [col for col in columns if col in normalized_df.columns]
-    if not target_cols:
-        raise ValueError("No matching continuous numerical columns found for normalization.")
 
     stats_summary: dict[str, dict[str, float]] = {}
+
     for col in target_cols:
         stats_summary[col] = {
             "before_mean": float(normalized_df[col].mean()),
             "before_std": float(normalized_df[col].std(ddof=0)),
             "before_min": float(normalized_df[col].min()),
             "before_max": float(normalized_df[col].max()),
+            "after_mean": float(normalized_df[col].mean()),
+            "after_std": float(normalized_df[col].std(ddof=0)),
+            "after_min": float(normalized_df[col].min()),
+            "after_max": float(normalized_df[col].max()),
         }
 
-    scaler = StandardScaler()
-    normalized_df[target_cols] = scaler.fit_transform(normalized_df[target_cols].astype(np.float64))
+    logger.info("Preserved %d numerical features without scaling: %s", len(target_cols), target_cols)
 
-    for col in target_cols:
-        stats_summary[col].update(
-            {
-                "after_mean": float(normalized_df[col].mean()),
-                "after_std": float(normalized_df[col].std(ddof=0)),
-                "after_min": float(normalized_df[col].min()),
-                "after_max": float(normalized_df[col].max()),
-            }
-        )
-
-    logger.info("Normalized %d numerical features with StandardScaler: %s", len(target_cols), target_cols)
-    return normalized_df, scaler, stats_summary
-
-
+    return normalized_df, None, stats_summary
 def save_preprocessed_dataset(
     df: pd.DataFrame,
     output_path: Path = PREPROCESSED_DATASET_PATH,

@@ -11,9 +11,14 @@ from src.pattern_analysis import get_cyclone_list, analyze_cyclone
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
-SCALER_FEATURES = [
-    "SEASON", "MONTH", "DAY", "HOUR",
-    "LAT", "LON", "WIND_SPEED", "USA_PRES"
+MODEL_FEATURES = [
+    "WIND_SPEED",
+    "USA_PRES",
+    "SEASON",
+    "LAT",
+    "LON",
+    "DAY",
+    "MONTH",
 ]
 
 CATEGORY_NAMES = {
@@ -29,18 +34,15 @@ CATEGORY_NAMES = {
     5: "Category 5",
 }
 
-
 @st.cache_resource
 def load_models():
     model = joblib.load(MODELS_DIR / "best_model.joblib")
-    scaler = joblib.load(MODELS_DIR / "scaler.joblib")
     encoder = joblib.load(MODELS_DIR / "target_label_encoder.joblib")
 
     with open(MODELS_DIR / "training_metadata.json", encoding="utf-8") as f:
         metadata = json.load(f)
 
-    return model, scaler, encoder, metadata
-
+    return model, encoder, metadata
 
 @st.cache_data
 def load_cyclones():
@@ -73,31 +75,20 @@ def prediction_tab():
 
     if st.button("Predict Cyclone Category", type="primary"):
         try:
-            model, scaler, encoder, metadata = load_models()
+            model, encoder, metadata = load_models()
 
             raw_input = pd.DataFrame([{
-                "SEASON": season,
-                "MONTH": month,
-                "DAY": day,
-                "HOUR": hour,
-                "LAT": latitude,
-                "LON": longitude,
                 "WIND_SPEED": wind_speed,
                 "USA_PRES": pressure,
-            }], columns=SCALER_FEATURES)
+                "SEASON": season,
+                "LAT": latitude,
+                "LON": longitude,
+                "DAY": day,
+                "MONTH": month,
+            }], columns=MODEL_FEATURES)
 
-            scaled = scaler.transform(raw_input)
-            scaled_df = pd.DataFrame(
-                scaled, columns=SCALER_FEATURES
-            )
-
-            feature_order = getattr(
-                model,
-                "feature_names_in_",
-                metadata["selected_features"]
-            )
-
-            X = scaled_df[list(feature_order)]
+            feature_order = metadata["selected_features"]
+            X = raw_input[list(feature_order)]
             encoded = int(model.predict(X)[0])
 
             category_code = int(
