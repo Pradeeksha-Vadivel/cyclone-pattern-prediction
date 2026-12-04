@@ -1,0 +1,40 @@
+{
+  "target_column": "USA_SSHS",
+  "selected_features": [
+    "USA_PRES",
+    "WIND_SPEED",
+    "SEASON",
+    "LAT",
+    "LON"
+  ],
+  "classes": [
+    -5,
+    -4,
+    -3,
+    -1,
+    0,
+    1,
+    2,
+    3,
+    4,
+    5
+  ],
+  "class_labels": {
+    "-5": "Unknown (-5)",
+    "-4": "Post-Trop (-4)",
+    "-3": "Misc Dist (-3)",
+    "-1": "TD (-1)",
+    "0": "TS (0)",
+    "1": "Cat 1 (1)",
+    "2": "Cat 2 (2)",
+    "3": "Cat 3 (3)",
+    "4": "Cat 4 (4)",
+    "5": "Cat 5 (5)"
+  },
+  "best_model": "Random Forest",
+  "best_model_file": "C:\\Users\\Admin\\OneDrive\\Music\\Desktop\\Cyclone_AI_Project\\models\\best_model.joblib",
+  "saved_models": {
+    "Random Forest": "C:\\Users\\Admin\\OneDrive\\Music\\Desktop\\Cyclone_AI_Project\\models\\random_forest_model.joblib",
+    "Decision Tree": "C:\\Users\\Admin\\OneDrive\\Music\\Desktop\\Cyclone_AI_Project\\models\\decision_tree_model.joblib"
+  }
+}

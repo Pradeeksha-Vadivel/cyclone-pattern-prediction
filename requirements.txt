@@ -1,0 +1,24 @@
+# Core numerical & data handling
+numpy>=1.26.0
+pandas>=2.2.0
+
+# Image processing
+Pillow>=10.2.0
+opencv-python>=4.9.0
+
+# Machine learning & deep learning
+scikit-learn>=1.4.0
+torch>=2.2.0
+torchvision>=0.17.0
+
+# Visualization & reporting
+matplotlib>=3.8.0
+seaborn>=0.13.0
+
+# Interactive dashboard
+streamlit>=1.32.0
+
+# Experimentation & notebooks
+jupyter>=1.0.0
+ipykernel>=6.29.0
+tqdm>=4.66.0
