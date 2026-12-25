@@ -1,9 +1,11 @@
-﻿import json
+﻿
+import json
 from pathlib import Path
 
 import joblib
 import numpy as np
 import pandas as pd
+import pydeck as pdk
 import streamlit as st
 
 from src.config import MODELS_DIR
@@ -34,6 +36,7 @@ CATEGORY_NAMES = {
     5: "Category 5",
 }
 
+
 @st.cache_resource
 def load_models():
     model = joblib.load(MODELS_DIR / "best_model.joblib")
@@ -43,6 +46,7 @@ def load_models():
         metadata = json.load(f)
 
     return model, encoder, metadata
+
 
 @st.cache_data
 def load_cyclones():
@@ -58,7 +62,6 @@ def prediction_tab():
     )
     month = st.sidebar.number_input("Month", 1, 12, 8)
     day = st.sidebar.number_input("Day", 1, 31, 15)
-    hour = st.sidebar.number_input("Hour (UTC)", 0, 23, 12)
 
     latitude = st.sidebar.number_input(
         "Latitude", -90.0, 90.0, 15.0
@@ -89,6 +92,7 @@ def prediction_tab():
 
             feature_order = metadata["selected_features"]
             X = raw_input[list(feature_order)]
+
             encoded = int(model.predict(X)[0])
 
             category_code = int(
@@ -108,6 +112,7 @@ def prediction_tab():
                 st.metric("Predicted Cyclone Category", category)
 
             probabilities = None
+
             if hasattr(model, "predict_proba"):
                 probabilities = model.predict_proba(X)[0]
                 confidence = float(np.max(probabilities))
@@ -123,6 +128,7 @@ def prediction_tab():
 
             if probabilities is not None:
                 rows = []
+
                 for encoded_class, probability in zip(
                     model.classes_, probabilities
                 ):
@@ -131,6 +137,7 @@ def prediction_tab():
                             np.array([int(encoded_class)])
                         )[0]
                     )
+
                     rows.append({
                         "Category": CATEGORY_NAMES.get(code, str(code)),
                         "Probability": float(probability)
@@ -149,7 +156,7 @@ def prediction_tab():
             st.dataframe(raw_input, use_container_width=True)
 
             st.caption(
-                "Category and intensity are predicted by the same "
+                "Category and intensity are classified by the same "
                 "Random Forest model using USA_SSHS."
             )
 
@@ -257,16 +264,78 @@ def pattern_tab():
                     f"Longitude change: {result['longitude_change']:.2f}°"
                 )
 
+            # Prepare cyclone coordinates
             locations = track.dropna(
                 subset=["LAT", "LON"]
             )[["LAT", "LON"]].rename(
                 columns={"LAT": "lat", "LON": "lon"}
             )
 
+            # Display cyclone movement map
             if not locations.empty:
-                st.map(locations)
+                map_center_lat = locations["lat"].mean()
+                map_center_lon = locations["lon"].mean()
+
+                layers = []
+
+                # Cyclone movement path
+                if len(locations) > 1:
+                    path_data = [{
+                        "path": locations[
+                            ["lon", "lat"]
+                        ].values.tolist()
+                    }]
+
+                    layers.append(
+                        pdk.Layer(
+                            "PathLayer",
+                            data=path_data,
+                            get_path="path",
+                            get_color=[255, 140, 0],
+                            width_scale=20,
+                            width_min_pixels=3,
+                            pickable=True,
+                        )
+                    )
+
+                # Cyclone observation points
+                layers.append(
+                    pdk.Layer(
+                        "ScatterplotLayer",
+                        data=locations,
+                        get_position="[lon, lat]",
+                        get_fill_color=[0, 180, 255],
+                        get_radius=50000,
+                        radius_min_pixels=5,
+                        pickable=True,
+                    )
+                )
+
+                view_state = pdk.ViewState(
+                    latitude=map_center_lat,
+                    longitude=map_center_lon,
+                    zoom=3,
+                    pitch=0,
+                )
+
+                deck = pdk.Deck(
+                    layers=layers,
+                    initial_view_state=view_state,
+                    map_style=pdk.map_styles.CARTO_DARK,
+                    tooltip={
+                        "text": "Longitude: {lon}\nLatitude: {lat}"
+                    },
+                )
+
+                st.pydeck_chart(
+                    deck,
+                    use_container_width=True
+                )
+            else:
+                st.warning("No valid cyclone coordinates available.")
 
             st.subheader("Cyclone Observation History")
+
             st.dataframe(
                 track[
                     ["ISO_TIME", "LAT", "LON",
@@ -292,6 +361,7 @@ def main():
     )
 
     st.title("🌀 AI-Based Tropical Cyclone Analysis System")
+
     st.caption(
         "Pattern Identification • Category Classification • "
         "Intensity Prediction"
@@ -317,10 +387,12 @@ def main():
 
     st.divider()
     st.subheader("About This System")
+
     st.write(
         "This academic project analyzes tropical cyclone observations "
         "using machine learning and historical track data."
     )
+
     st.warning(
         "This is an academic project, not an official cyclone "
         "forecast or weather warning system."
